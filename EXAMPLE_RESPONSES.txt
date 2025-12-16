@@ -1,0 +1,368 @@
+LYZR CREDIT CALCULATOR - EXAMPLE RESPONSES & TESTING GUIDE
+===========================================================
+
+EXAMPLE API RESPONSE - SUCCESS CASE
+===================================
+
+Request:
+--------
+POST /api/calculate
+Content-Type: application/json
+
+{
+  "problemStatement": "Customer support chatbot with 500 FAQ documents",
+  "usageTier": "medium",
+  "modelSelection": "gpt-5-mini",
+  "sessions": 500
+}
+
+Expected Response from Credit Calculator Agent:
+-----------------------------------------------
+{
+  "architecture": {
+    "agents": 2,
+    "knowledgeBases": 1,
+    "tools": 1
+  },
+  "costs": {
+    "monthlyTotal": 2500,
+    "annualTotal": 30000,
+    "components": [
+      {
+        "name": "Agent Processing",
+        "quantity": 2,
+        "unitPrice": 500,
+        "subtotal": 1000
+      },
+      {
+        "name": "Knowledge Base Storage",
+        "quantity": 1,
+        "unitPrice": 750,
+        "subtotal": 750
+      },
+      {
+        "name": "Tool Execution",
+        "quantity": 1,
+        "unitPrice": 750,
+        "subtotal": 750
+      }
+    ]
+  },
+  "tokens": {
+    "input": 5000000,
+    "output": 2500000,
+    "inputPrice": 1200,
+    "outputPrice": 600
+  }
+}
+
+What Our Application Returns:
+-----------------------------
+{
+  "success": true,
+  "response": {
+    "architecture": {
+      "agents": 2,
+      "knowledgeBases": 1,
+      "tools": 1
+    },
+    "costs": {
+      "monthlyTotal": 2500,
+      "annualTotal": 30000,
+      "components": [...]
+    },
+    "tokens": {
+      "input": 5000000,
+      "output": 2500000,
+      "inputPrice": 1200,
+      "outputPrice": 600
+    }
+  },
+  "raw_response": "(original agent response)",
+  "timestamp": "2025-12-16T10:30:00.000Z"
+}
+
+UI Display:
+-----------
+Left Panel (Input):
+  - Problem Statement: "Customer support chatbot with 500 FAQ documents"
+  - Usage Tier: Selected "Medium (10K calls/month)"
+  - Model: Selected "GPT-5 Mini"
+  - Sessions: 500
+
+Right Panel (Results):
+  [Architecture Summary Card]
+  2 Agents | 1 Knowledge Base | 1 Tool
+
+  [Cost Breakdown Table]
+  Item                    | Quantity | Unit Price | Subtotal
+  Agent Processing        | 2        | $500       | $1,000
+  Knowledge Base Storage  | 1        | $750       | $750
+  Tool Execution          | 1        | $750       | $750
+
+  [Token Usage Card]
+  Input Tokens: 5.00M (Cost: $1,200/month)
+  Output Tokens: 2.50M (Cost: $600/month)
+  Total: 7.50M tokens, Cost: $1,800/month
+
+  [Total Cost Card]
+  Monthly: $2,500
+  Annual: $30,000
+
+
+EXAMPLE - MINIMAL AGENT RESPONSE (String Format)
+================================================
+
+If agent returns a simple text response:
+"For your customer support chatbot, I recommend 2 agents, 1 knowledge base,
+and 1 tool. The estimated monthly cost is $2,500."
+
+Our parser extracts:
+  - Agents: 2 (from regex match)
+  - Knowledge bases: 1
+  - Tools: 1
+  - Monthly cost: $2,500
+
+And displays it in the UI.
+
+
+EXAMPLE - DIFFERENT USE CASES
+=============================
+
+1. Small Scale: Email Automation
+   Input: "Email automation with template library"
+   Tier: Low (1K calls/month)
+   Model: GPT-5 Nano
+   Sessions: 50
+
+   Expected Output:
+     Agents: 1, KBs: 1, Tools: 0
+     Monthly: ~$500, Annual: ~$6,000
+
+2. Medium Scale: Multi-language Content Translation
+   Input: "Content translation service with glossary"
+   Tier: Medium (10K calls/month)
+   Model: GPT-5 Mini
+   Sessions: 300
+
+   Expected Output:
+     Agents: 2, KBs: 1, Tools: 2
+     Monthly: ~$1,800, Annual: ~$21,600
+
+3. Enterprise: Complex Workflow Automation
+   Input: "Enterprise workflow automation with 50 integrations"
+   Tier: High (100K calls/month)
+   Model: GPT-5
+   Sessions: 5000
+
+   Expected Output:
+     Agents: 5, KBs: 3, Tools: 10
+     Monthly: ~$15,000, Annual: ~$180,000
+
+
+ERROR HANDLING EXAMPLES
+=======================
+
+1. Missing Problem Statement
+   Error message: "Please enter a problem statement"
+   Display: Inline error card in results panel
+
+2. API Key Not Configured
+   Error message: "LYZR_API_KEY not configured in .env.local"
+   Status: 500
+   Display: Error card with details
+
+3. Invalid Input Format
+   Error message: "Missing required fields"
+   Status: 400
+   Display: Error card
+
+4. Network Error
+   Error message: "An error occurred: [Network error details]"
+   Display: Error card in results panel
+
+5. Agent Timeout
+   Error message: "API returned status 504"
+   Display: Error card with timeout notice
+
+
+TESTING CHECKLIST
+=================
+
+UI Functionality:
+  [ ] Problem statement textarea accepts up to 500 characters
+  [ ] Character counter updates in real-time
+  [ ] Usage tier radio buttons work (Low/Medium/High)
+  [ ] Model selection radio buttons work (GPT-5/Mini/Nano)
+  [ ] Sessions input accepts numbers, minimum 1, step 100
+  [ ] "Calculate Estimate" button triggers API call
+  [ ] Loading spinner appears during calculation
+  [ ] "Recalculate" button appears after results
+  [ ] "Export PDF" button appears after results
+  [ ] Both buttons are disabled during loading
+
+Results Display:
+  [ ] Architecture Summary shows correct counts
+  [ ] Cost Breakdown table displays line items
+  [ ] Table has zebra striping (alternating rows)
+  [ ] Token Usage card shows input/output tokens
+  [ ] Total Cost card highlights monthly cost
+  [ ] Annual projection calculates correctly (monthly × 12)
+  [ ] All currency values format with $ and 2 decimals
+  [ ] Tokens format with K/M suffix appropriately
+
+Error States:
+  [ ] Empty problem statement shows error
+  [ ] API errors display in error card
+  [ ] Error card shows full message
+  [ ] Recalculate clears error state
+
+Responsive Behavior:
+  [ ] Left panel is ~40% width
+  [ ] Right panel is ~60% width
+  [ ] Header spans full width
+  [ ] Input panel scrolls when content overflows
+  [ ] Results panel scrolls independently
+
+API Integration:
+  [ ] POST /api/calculate receives correct payload
+  [ ] API key is used server-side (not exposed in client)
+  [ ] Agent ID is correct: 6940f878f82f2b2d3f77d3f1
+  [ ] Response is properly parsed
+  [ ] Both JSON objects and strings are handled
+
+
+MANUAL TESTING STEPS
+====================
+
+Step 1: Load Application
+  1. Navigate to http://localhost:3000
+  2. Verify header shows "Lyzr Credit Calculator"
+  3. Verify left panel has input controls
+  4. Verify right panel shows welcome message
+
+Step 2: Enter Sample Data
+  1. Click in Problem Statement field
+  2. Type: "Customer support chatbot"
+  3. Verify character counter shows "23/500"
+  4. Select "Medium (10K calls/month)" radio button
+  5. Select "GPT-5 Mini" radio button
+  6. Change Sessions to 500 (default is 100)
+  7. Verify all inputs match
+
+Step 3: Submit Calculation
+  1. Click "Calculate Estimate" button
+  2. Verify loading spinner appears
+  3. Verify button changes to "Calculating..."
+  4. Wait for API response (5-10 seconds)
+
+Step 4: Review Results
+  1. Verify loading spinner disappears
+  2. Verify Architecture Summary appears with numbers
+  3. Verify Cost Breakdown table appears
+  4. Verify Token Usage card appears
+  5. Verify Total Cost card appears with highlighted monthly amount
+  6. Verify "Recalculate" button is now enabled
+  7. Verify "Export PDF" button is now enabled
+
+Step 5: Test Export
+  1. Click "Export PDF" button
+  2. Verify file download starts
+  3. Open downloaded file (should be HTML/viewable)
+  4. Verify it contains the input parameters and results
+
+Step 6: Test Recalculate
+  1. Click "Recalculate" button
+  2. Verify results disappear
+  3. Verify back to initial welcome state
+  4. Verify form values are preserved
+  5. Verify "Recalculate" button disappears
+  6. Verify "Export PDF" button disappears
+
+Step 7: Test Error Handling
+  1. Clear the Problem Statement field
+  2. Click "Calculate Estimate" button
+  3. Verify error message appears: "Please enter a problem statement"
+  4. Verify error card is displayed with red styling
+  5. Enter a problem statement again
+  6. Verify error clears when recalculating
+
+
+INTEGRATION TESTING
+===================
+
+With Mock API:
+  npm run dev
+  # Edit /api/calculate/route.ts to return mock response
+  # Run through manual testing steps
+
+With Real API:
+  1. Set LYZR_API_KEY in .env.local
+  2. Verify agent ID exists: 6940f878f82f2b2d3f77d3f1
+  3. Run through all manual testing steps
+  4. Verify response parses correctly
+  5. Verify all calculations display properly
+
+With Different Responses:
+  Test with JSON objects
+  Test with JSON in code blocks (```json {...}```)
+  Test with plain text responses
+  Test with missing fields
+  Test with different field naming (snake_case vs camelCase)
+
+
+PERFORMANCE TESTING
+===================
+
+Loading:
+  [ ] Initial page load < 2 seconds
+  [ ] API call completes in < 10 seconds
+  [ ] No console errors
+  [ ] No memory leaks on recalculation
+
+Input:
+  [ ] Textarea auto-resize is smooth
+  [ ] Character counter updates instantly
+  [ ] No lag when typing
+
+Results:
+  [ ] Results render in < 1 second
+  [ ] Table scrolling is smooth
+  [ ] No layout shift when loading
+  [ ] No missing or broken components
+
+
+BROWSER COMPATIBILITY
+======================
+
+Tested on:
+  [ ] Chrome 120+
+  [ ] Firefox 121+
+  [ ] Safari 17+
+  [ ] Edge 120+
+  [ ] Mobile Safari (iOS 15+)
+  [ ] Chrome Mobile (Android)
+
+Requirements:
+  - ES2020+ JavaScript support
+  - Fetch API
+  - Blob/URL APIs
+  - CSS Grid & Flexbox
+
+
+ACCESSIBILITY NOTES
+===================
+
+Current Implementation:
+  - Form labels are associated with inputs
+  - Radio button groups are properly labeled
+  - Color contrast meets WCAG AA standard
+  - Error messages are clear and descriptive
+  - Loading state is communicated to users
+  - Buttons have appropriate ARIA roles
+
+Could be enhanced:
+  - ARIA live regions for dynamic content
+  - Keyboard navigation (Tab, Enter, Arrow keys)
+  - Screen reader announcements
+  - High contrast mode support

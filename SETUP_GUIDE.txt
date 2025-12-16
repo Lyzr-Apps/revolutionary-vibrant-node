@@ -1,0 +1,314 @@
+LYZR CREDIT CALCULATOR - SETUP & IMPLEMENTATION GUIDE
+======================================================
+
+PROJECT OVERVIEW
+================
+A complete Next.js application for calculating Lyzr platform credits and costs. Features a professional two-column split layout with input controls on the left (40%) and real-time results display on the right (60%).
+
+KEY REQUIREMENTS IMPLEMENTED
+=============================
+
+1. DESIGN SYSTEM
+   Primary Color: Deep Purple (#6B46C1)
+   Secondary: Slate grays
+   Icons: react-icons (FiCalculate, FiRefreshCw, FiDownload, etc.)
+   Styling: Tailwind CSS with custom color scheme
+
+2. LAYOUT & STRUCTURE
+   Single-page application with persistent header
+   Two-column split: InputPanel (40%) | ResultsPanel (60%)
+   Header with Lyzr branding and icons
+   Clean, professional fintech aesthetic
+
+3. INPUT PANEL COMPONENTS
+   - Problem Statement: Textarea (4 rows, 500 char limit, auto-resize with live counter)
+   - Usage Tier: Radio buttons for Low/Medium/High (1K/10K/100K calls/month)
+   - Model Selection: Radio buttons for GPT-5/GPT-5 Mini/GPT-5 Nano
+   - Sessions/Month: Number input (min: 1, step: 100)
+   - Calculate Button: Primary purple button with loading state
+   - Recalculate & Export PDF: Secondary buttons (disabled until results show)
+
+4. RESULTS PANEL COMPONENTS
+   - Initial placeholder with example use case guidance
+   - Loading state with spinner
+   - Error state with clear messaging (no toast notifications)
+   - ArchitectureSummary: Visual card showing X Agents, Y KBs, Z Tools
+   - CostBreakdownTable: Item | Quantity | Unit Price | Subtotal with zebra striping
+   - TokenUsageCard: Input/output tokens and pricing
+   - TotalCostCard: Monthly cost (highlighted) and annual projection
+
+FILE STRUCTURE
+==============
+
+/app/project/
+├── app/
+│   ├── layout.tsx              ← Root layout with metadata
+│   ├── page.tsx                ← Main calculator page (40/60 split)
+│   ├── globals.css             ← Global styles
+│   └── api/
+│       ├── calculate/
+│       │   └── route.ts        ← POST /api/calculate endpoint
+│       ├── agent/
+│       │   └── route.ts        ← Generic agent API (existing)
+│       └── upload/
+│           └── route.ts        ← File upload API (existing)
+│
+├── src/
+│   ├── components/
+│   │   ├── Header.tsx          ← App header with Lyzr branding
+│   │   ├── InputPanel.tsx      ← Left input form panel
+│   │   ├── ResultsPanel.tsx    ← Right results display panel
+│   │   ├── ArchitectureSummary.tsx  ← Architecture metrics card
+│   │   ├── CostBreakdownTable.tsx   ← Cost breakdown table
+│   │   ├── TokenUsageCard.tsx       ← Token usage metrics
+│   │   └── TotalCostCard.tsx        ← Total cost summary card
+│   │
+│   ├── types/
+│   │   └── calculator.ts       ← TypeScript interfaces for calculation
+│   │
+│   └── utils/
+│       ├── formatting.ts       ← Currency, token, and label formatting
+│       ├── jsonParser.ts       ← LLM JSON parsing (existing)
+│       ├── fileUpload.ts       ← File upload utilities (existing)
+│       └── aiAgent.ts          ← AI agent utilities (existing)
+
+API ENDPOINTS
+=============
+
+POST /api/calculate
+  Input:
+    {
+      problemStatement: string (required, max 500 chars)
+      usageTier: "low" | "medium" | "high"
+      modelSelection: "gpt-5" | "gpt-5-mini" | "gpt-5-nano"
+      sessions: number (min: 1)
+    }
+
+  Calls: Credit Calculator Manager Agent (ID: 6940f878f82f2b2d3f77d3f1)
+
+  Returns:
+    {
+      success: boolean
+      response: CalculationResult (parsed JSON)
+      raw_response: string (original agent response)
+      timestamp: ISO string
+    }
+
+ENVIRONMENT SETUP
+=================
+
+Required Environment Variable:
+  LYZR_API_KEY=your_lyzr_api_key
+
+Optional:
+  NODE_ENV=production
+
+DEVELOPMENT
+===========
+
+npm install              # Install dependencies
+npm run dev             # Start development server (port 3000)
+npm run build           # Production build
+npm run start           # Start production server
+npm run test            # Run tests (if configured)
+
+FEATURES & USER JOURNEY
+=======================
+
+Initial State:
+  - Shows placeholder card with example use case
+  - "Calculate Estimate" button is enabled
+  - "Recalculate" and "Export PDF" buttons are disabled
+
+User Flow:
+  1. Enter problem statement (e.g., "Customer support chatbot")
+  2. Select usage tier (Low/Medium/High)
+  3. Choose model (GPT-5/Mini/Nano)
+  4. Adjust sessions per month (default: 100)
+  5. Click "Calculate Estimate"
+  6. Wait for API response (loading spinner shown)
+  7. View results: Architecture → Costs → Tokens → Total
+
+After Calculation:
+  - Results display in cards on right panel
+  - "Recalculate" clears results and goes back to initial state
+  - "Export PDF" downloads an HTML report with current calculations
+
+Error Handling:
+  - Missing problem statement: "Please enter a problem statement"
+  - API errors: Shows error message box with details
+  - All errors display inline, no toast notifications
+
+STYLING NOTES
+=============
+
+Color Scheme:
+  Primary: bg-purple-700, hover:bg-purple-800
+  Accent backgrounds: bg-purple-50, border-purple-200
+  Secondary: border-purple-700, text-purple-700
+  Status: Red for errors (bg-red-50, border-red-200)
+
+Typography:
+  Headers: font-bold text-gray-900
+  Labels: font-semibold text-gray-900
+  Body: text-gray-700
+  Muted: text-gray-600
+
+Cards:
+  Rounded corners with border and shadow
+  Gradient headers for visual hierarchy
+  Zebra striping in tables for readability
+
+Responsiveness:
+  Sidebar navigation uses flex layout
+  Two-column split adapts to screen size
+  Mobile: May need adjustment (not explicitly required)
+
+STATE MANAGEMENT
+================
+
+Main Page State:
+  - problemStatement: string
+  - usageTier: "low" | "medium" | "high"
+  - modelSelection: "gpt-5" | "gpt-5-mini" | "gpt-5-nano"
+  - sessions: number
+  - results: CalculationResult | null
+  - isLoading: boolean
+  - error: string | null
+  - isInitial: boolean
+
+Component Props Flow:
+  HomePage (state) → InputPanel (onChange handlers) → API call
+  HomePage (state) → ResultsPanel (results, loading, error) → Components
+
+RESPONSE PARSING
+================
+
+The application intelligently parses agent responses which may be:
+  - Structured JSON objects
+  - JSON strings embedded in text
+  - Markdown code blocks with JSON
+  - Plain text with extractable numbers
+
+Fallback Logic:
+  1. Try direct JSON.parse
+  2. Extract architecture data from text patterns
+  3. Extract cost data from currency patterns
+  4. Return normalized CalculationResult object
+
+Default Values:
+  - Agents: 1
+  - Knowledge Bases: 1
+  - Tools: 1
+  - Monthly Cost: 0
+  - Annual Cost: 0
+
+IMPORTANT NOTES
+===============
+
+No Authentication:
+  - No sign-in flow
+  - No OAuth integration
+  - Public endpoint (production should add API key auth)
+
+No Toast Notifications:
+  - All feedback via inline messages
+  - Error cards in results panel
+  - Loading spinner during calculation
+
+No External Dependencies for PDF:
+  - Export PDF generates HTML document
+  - Browser downloads as .html file
+  - User can save/print to PDF from browser
+
+Icons:
+  - Only react-icons used (FiCalculate, FiRefreshCw, etc.)
+  - No lucide-react icons
+  - No shadcn/ui icons
+
+Browser APIs Used:
+  - fetch() for API calls
+  - useState hooks for state
+  - useRef/useEffect for textarea auto-resize
+  - Blob/URL for file download
+
+TESTING THE APPLICATION
+========================
+
+Sample Input:
+  Problem Statement: "Customer support chatbot with 500 FAQ documents"
+  Usage Tier: Medium (10K calls/month)
+  Model: GPT-5 Mini
+  Sessions: 500
+
+Expected Output Format:
+  Architecture: 2 Agents, 1 Knowledge Base, 1 Tool
+  Costs: Monthly & Annual breakdown
+  Tokens: Input/Output usage with pricing
+
+TROUBLESHOOTING
+===============
+
+Issue: "LYZR_API_KEY not configured"
+  Fix: Add LYZR_API_KEY to .env.local file
+
+Issue: No results after clicking Calculate
+  Check:
+    - Problem statement is not empty
+    - API key is valid
+    - Agent ID is correct: 6940f878f82f2b2d3f77d3f1
+    - Check browser console for error details
+
+Issue: Styling looks off
+  Verify:
+    - Tailwind CSS is properly configured
+    - globals.css is imported in layout.tsx
+    - PostCSS is configured
+
+FUTURE ENHANCEMENTS
+====================
+
+Potential additions:
+  - Real PDF export (using react-pdf or similar)
+  - Session history/persistence (localStorage)
+  - Comparison calculator (side-by-side costs)
+  - Cost graphs/visualizations
+  - Export to CSV/Excel
+  - Mobile responsive design
+  - Dark mode toggle
+  - Real-time validation feedback
+  - Preset templates for common use cases
+
+TECHNOLOGY STACK
+=================
+
+Frontend:
+  - Next.js 15 with App Router
+  - TypeScript for type safety
+  - Tailwind CSS for styling
+  - React hooks (useState, useRef, useEffect)
+  - react-icons for icons
+
+Backend:
+  - Next.js API routes
+  - Server-side API key management
+  - JSON parsing utilities
+  - Error handling middleware
+
+Testing:
+  - Jest (if configured)
+  - React Testing Library (if configured)
+
+Deployment:
+  - Vercel (optimized for Next.js)
+  - Netlify
+  - Self-hosted Node.js
+
+CONTACT & SUPPORT
+=================
+
+For issues with:
+  - Lyzr API: Check LYZR_API_KEY and agent configuration
+  - React/TypeScript: Check component imports and type definitions
+  - Styling: Verify Tailwind CSS configuration
+  - Deployment: See Next.js deployment documentation

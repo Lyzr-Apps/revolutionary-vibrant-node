@@ -1,0 +1,454 @@
+LYZR CREDIT CALCULATOR - ARCHITECTURE & DESIGN DECISIONS
+=========================================================
+
+CORE ARCHITECTURE
+=================
+
+1. Application Structure
+   - Single Page Application (SPA) using Next.js App Router
+   - Server-side API routes for secure agent communication
+   - Client-side state management using React hooks
+   - No external databases or persistence layer
+   - Stateless calculations per request
+
+2. Component Hierarchy
+   HomePage (State Management)
+   ├── Header
+   │   └── Title, branding, icon
+   ├── InputPanel (40% width)
+   │   ├── Problem Statement Textarea
+   │   ├── Usage Tier RadioGroup
+   │   ├── Model Selection RadioGroup
+   │   ├── Sessions NumberInput
+   │   └── Action Buttons
+   └── ResultsPanel (60% width)
+       ├── Placeholder / Loading / Error
+       └── CalculationResults
+           ├── ArchitectureSummary
+           ├── CostBreakdownTable
+           ├── TokenUsageCard
+           └── TotalCostCard
+
+3. State Flow
+   User Input → HomePage State → API Call → Parse Response → Update State → Render Components
+
+DESIGN DECISIONS
+================
+
+1. Two-Column Layout (40/60 split)
+   Why:
+   - Inputs rarely need the full screen
+   - Results benefit from more horizontal space (tables, cards)
+   - Professional, data-focused layout
+   - Common pattern in fintech/calculator applications
+
+   Alternative considered:
+   - Single column with tabs (less screen usage)
+   - Stacked layout for mobile (requires responsive redesign)
+
+2. Form Controls Choice
+   Problem Statement: Textarea
+   - Allows multi-line input for complex use cases
+   - Auto-resize handles variable content
+   - Character counter provides feedback
+
+   Usage Tier: Radio Buttons
+   - Only 3 options, all equally important
+   - Visual clarity of all choices
+   - Radio is semantic choice over dropdown
+
+   Model Selection: Radio Buttons
+   - Only 3 models with distinct characteristics
+   - User might want to compare options
+   - Radio buttons encourage informed choice
+
+   Sessions: Number Input
+   - Precise numeric input
+   - Min/max constraints (min: 1)
+   - Step for common increments (100)
+
+3. Results Display Cards
+   Why cards instead of tables/lists:
+   - Modular, scannable information
+   - Visual hierarchy with color
+   - Easy to add/remove sections
+   - Professional appearance
+   - Supports expandable sections (future)
+
+4. No Toast Notifications
+   Why:
+   - Notification-fatigue prevention
+   - Errors stay visible on screen
+   - Results persist until cleared
+   - Better for accessibility (no auto-dismiss)
+   - Less "notification clutter" aesthetics
+
+5. Client-Side Parsing of Agent Response
+   Why:
+   - Flexible handling of various response formats
+   - Graceful degradation if parsing fails
+   - Multiple fallback strategies
+   - User sees results even if imperfect parsing
+   - No need for strict API contract with agent
+
+   Parsing strategies (in order):
+   1. Direct JSON.parse on cleaned response
+   2. Extract JSON from text using regex
+   3. Parse text patterns for numbers
+   4. Return defaults if all fail
+
+6. Export as HTML instead of PDF
+   Why:
+   - No external PDF library dependency
+   - Browser's native print-to-PDF works
+   - Smaller bundle size
+   - Works reliably across platforms
+   - Users have full control over PDF creation
+
+   Alternative considered:
+   - react-pdf (adds ~100KB to bundle)
+   - External PDF API (adds network dependency)
+
+7. Server-Side API Key Management
+   Why:
+   - Never expose API key to client
+   - Secure agent communication
+   - Can validate/rate-limit requests
+   - Can add authentication later without client changes
+
+   Flow:
+   Client → POST /api/calculate → Secure Server → Lyzr API → Response
+
+STATE MANAGEMENT RATIONALE
+===========================
+
+Using React Hooks (useState, useRef, useEffect) instead of Redux/Context:
+- Simple, predictable state flow
+- No context provider overhead
+- Easy to test individual components
+- Minimal bundle size
+- Sufficient for this application's complexity
+
+State Variables:
+  problemStatement: string
+    - User input, max 500 characters
+    - Updated in real-time as user types
+
+  usageTier: string ('low' | 'medium' | 'high')
+    - Selected tier affects cost calculations
+    - Default: 'medium' (middle ground for most users)
+
+  modelSelection: string ('gpt-5' | 'gpt-5-mini' | 'gpt-5-nano')
+    - Selected model affects token costs
+    - Default: 'gpt-5-mini' (balance of performance/cost)
+
+  sessions: number
+    - Monthly session count
+    - Min: 1, Step: 100
+    - Default: 100
+
+  results: CalculationResult | null
+    - Entire calculation result from API
+    - Null until first calculation
+    - Cleared when recalculating
+
+  isLoading: boolean
+    - True during API call
+    - Disables buttons, shows spinner
+    - Prevents multiple simultaneous requests
+
+  error: string | null
+    - Error message if calculation fails
+    - Displayed in error card
+    - Cleared when recalculating
+
+  isInitial: boolean
+    - True on first load
+    - False after first calculation attempt
+    - Controls which UI to show (placeholder vs results)
+
+API INTEGRATION DESIGN
+======================
+
+Endpoint: POST /api/calculate
+Purpose: Forward user input to Credit Calculator Agent
+
+Request Format:
+{
+  problemStatement: string
+  usageTier: 'low' | 'medium' | 'high'
+  modelSelection: 'gpt-5' | 'gpt-5-mini' | 'gpt-5-nano'
+  sessions: number
+}
+
+Processing:
+1. Validate all required fields present
+2. Format message for agent understanding
+3. Call Lyzr API with server-side API key
+4. Parse response (handles multiple formats)
+5. Return structured CalculationResult
+
+Response Format:
+{
+  success: boolean
+  response: CalculationResult | string (parsed)
+  raw_response: string (original)
+  timestamp: ISO string
+  error?: string
+}
+
+Error Handling:
+- 400: Missing required fields
+- 500: API key not configured or API error
+- Network: Catch and display gracefully
+
+RESPONSE PARSING STRATEGY
+=========================
+
+Challenge:
+- Agents can return varied formats
+- JSON might be in code blocks
+- Fields might use different naming conventions
+- Sometimes only text is returned
+
+Solution: Multi-strategy parsing
+
+Strategy 1: Clean & Direct Parse
+  - Remove escape sequences (\n, \r, \t)
+  - Remove markdown code blocks
+  - Try JSON.parse
+  - If succeeds: use result
+
+Strategy 2: Regex Extraction
+  - Look for JSON objects/arrays in text
+  - Try parsing extracted portion
+  - If succeeds: use result
+
+Strategy 3: Pattern Matching
+  - Extract numbers with regex patterns:
+    - "(\d+) agents?" → agents count
+    - "(\d+) knowledge bases?" → KB count
+    - "(\d+) tools?" → tools count
+    - "\$?([\d,]+\.?\d*) per month" → cost
+  - Build result object from matches
+
+Strategy 4: Default Values
+  - If all strategies fail
+  - Return default structure with zeros
+  - Still shows UI, user can see error state
+
+This approach is resilient because:
+- Works with multiple response formats
+- Gracefully degrades if parsing fails
+- User always sees something (error or partial results)
+- No silent failures
+
+UI/UX PRINCIPLES
+================
+
+1. Progressive Disclosure
+   - Simple form on left doesn't overwhelm
+   - Results appear only after calculation
+   - Additional details in cards with clear hierarchy
+
+2. Feedback Loops
+   - Character counter for textarea
+   - Loading spinner during calculation
+   - Error cards for failures
+   - Disabled buttons during processing
+
+3. Data Hierarchy
+   - Architecture summary first (overview)
+   - Cost breakdown second (details)
+   - Token usage third (technical details)
+   - Total cost last and highlighted
+
+4. Color Coding
+   - Purple: Primary brand color, primary actions
+   - Gray: Secondary information, containers
+   - Red: Errors and warnings
+   - Blue/Green: Accent colors in architecture cards
+
+5. Visual Consistency
+   - Card design for all results
+   - Gradient headers for section clarity
+   - Consistent spacing and padding
+   - Zebra striping in tables for readability
+
+6. Accessibility
+   - Form labels associated with inputs
+   - Semantic HTML (input, textarea, button)
+   - Clear error messages
+   - High contrast text colors
+   - Icon + text for buttons (icon alone not sufficient)
+
+PERFORMANCE CONSIDERATIONS
+==========================
+
+Bundle Size:
+- Next.js: ~50KB (gzipped)
+- React: ~40KB (gzipped)
+- Tailwind CSS: ~15KB (gzipped, purged)
+- react-icons: ~30KB (tree-shaking enabled)
+- Total: ~135KB (typical)
+
+Runtime Performance:
+- No heavy calculations on client
+- Simple state updates
+- Minimal re-renders
+- CSS-based animations (spinner only)
+
+API Performance:
+- Single API call per calculation
+- Reasonable timeout (~10 seconds)
+- No polling or WebSocket needed
+- Response streaming not implemented
+
+Future Optimizations:
+- Memoize components if needed (React.memo)
+- Lazy load results components
+- Implement Service Worker caching
+- Use SWR or React Query for data fetching
+- Implement request debouncing
+
+SECURITY CONSIDERATIONS
+======================
+
+Current Implementation:
+- API key stored server-side only
+- No credentials sent to client
+- Input validation on server
+- Fetch uses HTTPS in production
+- No sensitive data stored locally
+
+Could be enhanced:
+- Rate limiting on /api/calculate endpoint
+- Request signing with timestamps
+- User authentication for multi-user scenarios
+- CSRF protection if cookies used
+- Input sanitization (though not HTML rendering)
+- SQL injection prevention (not applicable, no database)
+
+TESTING STRATEGY
+================
+
+Unit Tests:
+- Formatting functions (currency, tokens)
+- Response parsing logic
+- Component renders
+
+Integration Tests:
+- Full API call flow
+- Response parsing and display
+- State management
+
+E2E Tests (Manual):
+- User fills form
+- Clicks calculate
+- Sees results
+- Exports PDF
+- Recalculates
+
+FUTURE EXTENSIBILITY
+====================
+
+Easy to Add:
+- New usage tiers
+- New model options
+- Additional result cards
+- Expandable sections
+- Comparison mode
+- Cost graphs
+
+Moderate Effort:
+- Session history (localStorage)
+- User authentication
+- Multiple agents comparison
+- PDF export with formatting
+- Dark mode support
+
+High Effort:
+- Real-time pricing updates
+- Multi-user collaboration
+- Cost optimization recommendations
+- Machine learning pricing predictions
+- Enterprise integrations
+
+DEPLOYMENT ARCHITECTURE
+=======================
+
+Development:
+  npm run dev
+  - Localhost:3000
+  - Hot module replacement
+  - Full source maps
+
+Production Build:
+  npm run build
+  - Static optimization
+  - CSS purging
+  - Code splitting
+  - Image optimization
+
+Deployment Targets:
+  Vercel (recommended):
+  - Zero-config deployment
+  - Built for Next.js
+  - Free tier available
+  - Edge functions for API routes
+
+  Netlify:
+  - Git integration
+  - Environment variables
+  - Redirect rules for API routes
+  - Preview deployments
+
+  Self-hosted:
+  - Node.js 18+
+  - PM2 or similar for process management
+  - Nginx reverse proxy
+  - Environment variables via .env
+
+Environment Variables:
+  LYZR_API_KEY: Secret, required for API calls
+  NODE_ENV: "production" for optimized builds
+  NEXT_PUBLIC_*: Exposed to client (avoid secrets)
+
+MONITORING & LOGGING
+====================
+
+Current Implementation:
+- console.log for debugging
+- Browser DevTools for client-side errors
+- Server logs for API errors
+
+Production Enhancements:
+- Sentry for error tracking
+- LogRocket for session replay
+- Google Analytics for user behavior
+- Custom API monitoring
+
+COST ANALYSIS
+=============
+
+Development:
+- Free: GitHub, VS Code, Node.js
+- Optional paid: Domain, SSL certificate
+
+Deployment (Vercel):
+- Free tier: < 10GB bandwidth/month
+- Pro: $20/month for 50GB bandwidth
+
+Runtime Costs:
+- Lyzr API key required (subscription-based)
+- No third-party API calls from our backend
+- Just proxying to Lyzr API
+
+Scaling:
+- No database scaling concerns
+- Lyzr API handles all heavy lifting
+- Our API route is lightweight
+- Can handle 1000+ simultaneous users easily
+
+This concludes the architecture documentation.
+For implementation details, see SETUP_GUIDE.txt
